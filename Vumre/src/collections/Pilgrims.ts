@@ -543,7 +543,7 @@ export const Pilgrims: CollectionConfig = {
             true,
           )
         }
-        // Kimlik ve dokümanlar dosyalarıyla birlikte silinir.
+        // Pasaport ve dokümanlar dosyalarıyla birlikte silinir.
         await req.payload.delete({
           collection: 'pilgrim-documents',
           where: { pilgrim: { equals: id } },

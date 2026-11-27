@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Yüklemeden önce görseli kırpma ve döndürme penceresi (kimlik resmi için).
+// Yüklemeden önce görseli kırpma ve döndürme penceresi (pasaport resmi için).
 // Döndürülmüş görsel bir canvas'a çizilir; kırpma alanı bu canvas üzerinde 0-1 aralığında tutulur.
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 
@@ -9,8 +9,8 @@ const emit = defineEmits<{ done: [file: File]; cancel: [] }>()
 /** İşlem hızı ve dosya boyutu için kaynak görsel bu boyuta küçültülür. */
 const MAX_SIDE = 2400
 const MIN_SIZE = 0.05
-/** TC kimlik kartı ölçüsü (85,6 × 54 mm). */
-const ID_CARD_RATIO = 85.6 / 54
+/** Pasaport kimlik sayfası ölçüsü (ID-3, 125 × 88 mm). */
+const PASSPORT_RATIO = 125 / 88
 
 interface Rect {
   x: number
@@ -28,12 +28,12 @@ const saving = ref(false)
 
 const quarter = ref(0)
 const fine = ref(0)
-const aspect = ref<'free' | 'idCard'>('free')
+const aspect = ref<'free' | 'passport'>('free')
 const rect = reactive<Rect>({ x: 0, y: 0, w: 1, h: 1 })
 const size = reactive({ width: 1, height: 1 })
 
 const angle = computed(() => quarter.value * 90 + fine.value)
-const ratio = computed(() => (aspect.value === 'idCard' ? ID_CARD_RATIO : null))
+const ratio = computed(() => (aspect.value === 'passport' ? PASSPORT_RATIO : null))
 
 const clamp = (v: number, min: number, max: number) => Math.min(Math.max(v, min), max)
 
@@ -180,7 +180,7 @@ function save() {
         error.value = 'Görsel işlenemedi.'
         return
       }
-      const name = props.file.name.replace(/\.[^.]+$/, '') || 'kimlik'
+      const name = props.file.name.replace(/\.[^.]+$/, '') || 'pasaport'
       emit('done', new File([blob], `${name}.jpg`, { type: 'image/jpeg' }))
     },
     'image/jpeg',
@@ -216,9 +216,9 @@ const pct = (v: number) => `${v * 100}%`
 </script>
 
 <template>
-  <div class="crop-dialog" role="dialog" aria-modal="true" aria-label="Kimlik resmini düzenle">
+  <div class="crop-dialog" role="dialog" aria-modal="true" aria-label="Pasaport resmini düzenle">
     <div class="crop-panel card">
-      <h2>Kimlik resmini düzenle</h2>
+      <h2>Pasaport resmini düzenle</h2>
       <div v-if="error" class="alert alert-error" role="alert">{{ error }}</div>
 
       <div class="stage">
@@ -270,7 +270,7 @@ const pct = (v: number) => `${v * 100}%`
           <span>Kırpma oranı</span>
           <select v-model="aspect">
             <option value="free">Serbest</option>
-            <option value="idCard">Kimlik kartı</option>
+            <option value="passport">Pasaport sayfası</option>
           </select>
         </label>
         <button type="button" class="btn btn-secondary btn-sm" @click="reset">Sıfırla</button>

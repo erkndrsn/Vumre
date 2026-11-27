@@ -212,14 +212,32 @@ export interface Pilgrim {
   updatedAt: string
 }
 
+/** `idCard` umrecinin pasaportudur (alan adı geriye dönük uyum için değişmedi). */
 export type PilgrimDocumentKind = 'idCard' | 'other'
 
-/** Umrecinin kimlik resmi ve diğer dokümanları (yetkili kullanıcıya açık yükleme). */
+/** Pasaport onayı (backend: src/lib/passportReview.ts). */
+export type PassportStatus = 'pending' | 'approved' | 'reported' | 'requested'
+export type PassportReviewAction = 'approve' | 'report' | 'request'
+
+export interface PassportReview {
+  id: number
+  status: PassportStatus
+  /** Acentenin bildirdiği sorun (admin yeniden isterken değiştirebilir). */
+  note: string | null
+  reviewedAt: string | null
+  requestedAt: string | null
+}
+
+/** Umrecinin pasaportu ve diğer dokümanları (yetkili kullanıcıya açık yükleme). */
 export interface PilgrimDocument {
   id: number
   pilgrim: number | Pilgrim
   kind: PilgrimDocumentKind
   note?: string | null
+  reviewStatus?: PassportStatus | null
+  reviewNote?: string | null
+  reviewedAt?: string | null
+  requestedAt?: string | null
   url?: string | null
   filename?: string | null
   mimeType?: string | null
@@ -229,8 +247,8 @@ export interface PilgrimDocument {
   updatedAt: string
 }
 
-/** Listelerde gösterilen kimlik resmi; görsel değilse (PDF) yalnızca bağlantı açılır. */
-export interface IdCard {
+/** Listelerde gösterilen pasaport ve onay durumu; görsel değilse (PDF) yalnızca bağlantı açılır. */
+export interface IdCard extends PassportReview {
   url: string
   thumbnailUrl: string | null
   mimeType: string | null

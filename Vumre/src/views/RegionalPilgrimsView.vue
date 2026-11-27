@@ -2,8 +2,9 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { find } from '@/api/collections'
+import { listIdCards } from '@/api/pilgrimDocuments'
 import { useAuthStore } from '@/stores/auth'
-import type { Gender, Pilgrim, Region, User } from '@/types/payload'
+import type { Gender, IdCard, Pilgrim, Region, User } from '@/types/payload'
 import { GENDER_LABELS } from '@/utils/accommodation'
 import { ageOn, isInfant } from '@/utils/childPricing'
 
@@ -31,6 +32,8 @@ const route = useRoute()
 const router = useRouter()
 const items = ref<Pilgrim[]>([])
 const regions = ref<Region[]>([])
+/** Umreci id → pasaport; admin yeni pasaport istediyse listede işaretlenir. */
+const idCards = ref(new Map<number, IdCard>())
 const loading = ref(false)
 const error = ref('')
 // Admin her bölgenin yöneticilerini görür: bölge id → yönetici adları.
@@ -181,7 +184,7 @@ async function load() {
   error.value = ''
   try {
     // Bölgeler umrecilerle birlikte gelir; yöneticinin açılış bölgesi ikisine de bağlı.
-    const [res, regionRes] = await Promise.all([
+    const [res, regionRes, cards] = await Promise.all([
       find<Pilgrim>('pilgrims', {
         limit: 0,
         depth: 1,
@@ -189,9 +192,12 @@ async function load() {
         where: { archived: { not_equals: true } },
       }),
       find<Region>('regions', { limit: 0, sort: 'name' }),
+      // Pasaport durumu yardımcı bilgi; alınamazsa liste yine açılır.
+      listIdCards().catch(() => new Map<number, IdCard>()),
     ])
     items.value = res.docs
     regions.value = regionRes.docs
+    idCards.value = cards
   } catch (e) {
     error.value = e instanceof Error ? e.message : 'Umreciler yüklenemedi.'
   } finally {
@@ -369,6 +375,14 @@ onMounted(async () => {
                       class="name"
                       @click.stop
                       >{{ p.fullName }}</RouterLink
+                    >
+                    <span
+                      v-if="idCards.get(p.id)?.status === 'requested'"
+                      class="badge badge-error"
+                      :title="
+                        idCards.get(p.id)?.note ? `Sorun: ${idCards.get(p.id)?.note}` : undefined
+                      "
+                      >Yeni pasaport istendi</span
                     >
                   </span>
                 </td>

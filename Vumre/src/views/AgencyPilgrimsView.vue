@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Acentenin umreci listesi: yalnızca ad, soyad, doğum tarihi, uçuş noktası, oda ve kimlik resmi.
+// Acentenin umreci listesi: yalnızca ad, soyad, doğum tarihi, uçuş noktası, oda ve pasaport.
 import { computed, onMounted, ref } from 'vue'
 import { listAgencyPilgrims } from '@/api/agency'
 import type { AgencyPilgrim } from '@/types/payload'
@@ -142,7 +142,7 @@ onMounted(load)
         <h1>Umreciler</h1>
         <p v-if="stats.total" class="muted subtitle">
           {{ num.format(stats.total) }} umreci · {{ num.format(stats.placed) }} odaya yerleşti ·
-          {{ num.format(stats.withId) }} kimlik yüklü
+          {{ num.format(stats.withId) }} pasaport yüklü
         </p>
       </div>
       <button class="btn btn-secondary" :disabled="loading" @click="load">
@@ -194,7 +194,7 @@ onMounted(load)
 
       <label class="toggle">
         <input v-model="missingIdOnly" type="checkbox" />
-        <span>Kimliği eksik olanlar</span>
+        <span>Pasaportu eksik olanlar</span>
       </label>
 
       <button v-if="hasFilters" type="button" class="link-button" @click="clearFilters">
@@ -245,7 +245,7 @@ onMounted(load)
                   Oda<span class="arrow" :class="{ on: sortKey === 'room', desc: sortDesc }" />
                 </button>
               </th>
-              <th class="id-col">Kimlik</th>
+              <th class="id-col">Pasaport</th>
             </tr>
           </thead>
           <tbody>

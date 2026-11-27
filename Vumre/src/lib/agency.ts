@@ -1,13 +1,15 @@
 import type { Endpoint, PayloadRequest } from 'payload'
 
 import { isAdmin, isAgency, requireUser } from './access'
+import { toReview, type PassportReview } from './passportReview'
 import { notArchived, relationId } from './rooms'
 
 type Id = number | string
 
 /**
  * Acentenin gördüğü umreci: yalnızca burada sayılan alanlar. Acentenin umreci koleksiyonuna
- * REST erişimi yoktur; TC/pasaport, iletişim, bölge, ücret ve tahsilat bilgisi buradan çıkmaz.
+ * REST erişimi yoktur; TC/pasaport no, iletişim, bölge, ücret ve tahsilat bilgisi buradan çıkmaz.
+ * `idCard` umrecinin pasaport resmi ve onay durumudur.
  */
 export interface AgencyPilgrim {
   id: Id
@@ -16,7 +18,8 @@ export interface AgencyPilgrim {
   birthDate: string | null
   flightPoint: { id: Id; name: string } | null
   roomNumber: string | null
-  idCard: { url: string; thumbnailUrl: string | null; mimeType: string | null } | null
+  idCard:
+    ({ url: string; thumbnailUrl: string | null; mimeType: string | null } & PassportReview) | null
 }
 
 export async function getAgencyPilgrims(req: PayloadRequest): Promise<AgencyPilgrim[]> {
@@ -61,7 +64,17 @@ export async function getAgencyPilgrims(req: PayloadRequest): Promise<AgencyPilg
         pilgrim: { in: pilgrims.map((p) => p.id) },
       },
       // `url` dosya adından hesaplanır; filename seçilmezse null döner.
-      select: { pilgrim: true, filename: true, url: true, mimeType: true, sizes: true },
+      select: {
+        pilgrim: true,
+        filename: true,
+        url: true,
+        mimeType: true,
+        sizes: true,
+        reviewStatus: true,
+        reviewNote: true,
+        reviewedAt: true,
+        requestedAt: true,
+      },
       pagination: false,
       depth: 0,
       req,
@@ -85,6 +98,7 @@ export async function getAgencyPilgrims(req: PayloadRequest): Promise<AgencyPilg
       roomNumber: room?.roomNumber ?? null,
       idCard: doc?.url
         ? {
+            ...toReview(doc),
             url: doc.url,
             thumbnailUrl: doc.sizes?.thumbnail?.url ?? null,
             mimeType: doc.mimeType ?? null,

@@ -1,8 +1,11 @@
 <script setup lang="ts">
-// Umreci detayındaki kimlik resmi ve doküman bölümü (PilgrimFormView içinde kullanılır).
+// Umreci detayındaki pasaport ve doküman bölümü (PilgrimFormView içinde kullanılır). Pasaportun
+// onay durumu ve acentenin bildirdiği sorun burada görünür; yeni pasaport yüklenince yeniden onaya düşer.
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { listDocuments, removeDocument, uploadDocument } from '@/api/pilgrimDocuments'
 import type { PilgrimDocument, PilgrimDocumentKind } from '@/types/payload'
+import { formatDate } from '@/utils/accommodation'
+import { PASSPORT_STATUS_BADGES, PASSPORT_STATUS_LABELS } from '@/utils/passports'
 import ImageCropDialog from './ImageCropDialog.vue'
 
 const props = defineProps<{ pilgrimId: number }>()
@@ -13,13 +16,14 @@ const uploading = ref<PilgrimDocumentKind | null>(null)
 const error = ref('')
 const note = ref('')
 const preview = ref<PilgrimDocument | null>(null)
-/** Kırpma/döndürme penceresinde açık kimlik görseli. */
+/** Kırpma/döndürme penceresinde açık pasaport görseli. */
 const editing = ref<File | null>(null)
 
 const idInput = ref<HTMLInputElement | null>(null)
 const docInput = ref<HTMLInputElement | null>(null)
 
 const idCard = computed(() => documents.value.find((d) => d.kind === 'idCard') ?? null)
+const idStatus = computed(() => idCard.value?.reviewStatus ?? 'pending')
 const others = computed(() => documents.value.filter((d) => d.kind !== 'idCard'))
 
 const isImage = (d: PilgrimDocument) => !!d.mimeType?.startsWith('image/')
@@ -56,7 +60,7 @@ async function upload(kind: PilgrimDocumentKind, list: File[]) {
   }
 }
 
-/** Kimlik görseli önce kırpma/döndürme penceresinde açılır; PDF doğrudan yüklenir. */
+/** Pasaport görseli önce kırpma/döndürme penceresinde açılır; PDF doğrudan yüklenir. */
 function pickIdCard(files: FileList | null | undefined) {
   const file = files?.[0]
   if (idInput.value) idInput.value.value = ''
@@ -65,7 +69,7 @@ function pickIdCard(files: FileList | null | undefined) {
   else upload('idCard', [file])
 }
 
-/** Yüklü kimlik resmini yeniden düzenlemek için indirip pencerede açar. */
+/** Yüklü pasaport resmini yeniden düzenlemek için indirip pencerede açar. */
 async function editIdCard() {
   const doc = idCard.value
   if (!doc?.url) return
@@ -74,9 +78,9 @@ async function editIdCard() {
     const res = await fetch(doc.url, { credentials: 'include' })
     if (!res.ok) throw new Error()
     const blob = await res.blob()
-    editing.value = new File([blob], doc.filename || 'kimlik.jpg', { type: blob.type })
+    editing.value = new File([blob], doc.filename || 'pasaport.jpg', { type: blob.type })
   } catch {
-    error.value = 'Kimlik resmi açılamadı.'
+    error.value = 'Pasaport resmi açılamadı.'
   }
 }
 
@@ -86,7 +90,7 @@ function onCropped(file: File) {
 }
 
 async function destroy(doc: PilgrimDocument) {
-  const what = doc.kind === 'idCard' ? 'Kimlik resmi' : 'Bu doküman'
+  const what = doc.kind === 'idCard' ? 'Pasaport' : 'Bu doküman'
   if (!confirm(`${what} silinsin mi?`)) return
   error.value = ''
   try {
@@ -118,19 +122,39 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 
 <template>
   <div class="card block">
-    <h2>Kimlik ve dokümanlar</h2>
+    <h2>Pasaport ve dokümanlar</h2>
 
     <div v-if="error" class="alert alert-error" role="alert">{{ error }}</div>
 
     <div class="id-section">
-      <h3>Kimlik resmi</h3>
+      <h3>
+        Pasaport
+        <span v-if="idCard" class="badge" :class="PASSPORT_STATUS_BADGES[idStatus]">{{
+          PASSPORT_STATUS_LABELS[idStatus]
+        }}</span>
+      </h3>
+      <div
+        v-if="idCard && (idStatus === 'reported' || idStatus === 'requested')"
+        class="alert review-alert"
+        :class="idStatus === 'requested' ? 'alert-error' : 'alert-info'"
+        role="status"
+      >
+        <strong v-if="idStatus === 'requested'"
+          >Yeni pasaport istendi ({{ formatDate(idCard.requestedAt) }}).</strong
+        >
+        <strong v-else>Acente bu pasaport için sorun bildirdi.</strong>
+        <span v-if="idCard.reviewNote"> Sorun: {{ idCard.reviewNote }}</span>
+        <span v-if="idStatus === 'requested'">
+          Yeni pasaportu yükleyin; yüklenince acentenin onayına düşer.</span
+        >
+      </div>
       <div v-if="idCard" class="id-card">
         <button type="button" class="id-image" @click="open(idCard)">
-          <img v-if="isImage(idCard)" :src="idCard.url ?? ''" alt="Kimlik resmi" />
+          <img v-if="isImage(idCard)" :src="idCard.url ?? ''" alt="Pasaport" />
           <span v-else class="file-icon">PDF · {{ idCard.filename }}</span>
         </button>
       </div>
-      <p v-else-if="!loading" class="muted">Kimlik resmi yüklenmedi.</p>
+      <p v-else-if="!loading" class="muted">Pasaport yüklenmedi.</p>
       <div class="actions-row">
         <input
           ref="idInput"
@@ -149,8 +173,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
             uploading === 'idCard'
               ? 'Yükleniyor…'
               : idCard
-                ? 'Kimlik resmini değiştir'
-                : 'Kimlik resmi yükle'
+                ? 'Yeni pasaport yükle'
+                : 'Pasaport yükle'
           }}
         </button>
         <button
@@ -196,7 +220,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
         <input
           v-model="note"
           class="note-input"
-          placeholder="Açıklama (isteğe bağlı, ör. Pasaport)"
+          placeholder="Açıklama (isteğe bağlı, ör. Vize)"
           aria-label="Doküman açıklaması"
         />
         <input
@@ -223,9 +247,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
     <div v-if="preview" class="lightbox" role="dialog" aria-modal="true" @click="preview = null">
       <img :src="preview.url ?? ''" :alt="preview.note || preview.filename || ''" @click.stop />
       <div class="lightbox-bar" @click.stop>
-        <span>{{
-          preview.kind === 'idCard' ? 'Kimlik resmi' : preview.note || preview.filename
-        }}</span>
+        <span>{{ preview.kind === 'idCard' ? 'Pasaport' : preview.note || preview.filename }}</span>
         <a :href="preview.url ?? ''" target="_blank" rel="noopener" class="btn btn-secondary btn-sm"
           >Yeni sekmede aç</a
         >
@@ -248,8 +270,16 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 }
 
 h3 {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
   font-size: 0.9375rem;
   margin: 0 0 0.75rem;
+}
+
+.review-alert {
+  margin-bottom: 0.75rem;
+  font-size: 0.875rem;
 }
 
 .alert {

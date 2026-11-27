@@ -10,7 +10,7 @@ import { ageOn, isChild, isInfant } from '@/utils/childPricing'
 import IdCardThumb from './IdCardThumb.vue'
 
 const items = ref<Pilgrim[]>([])
-// Umreci id → kimlik resmi; kimliği olmayanlar listede "Yok" görünür.
+// Umreci id → pasaport ve onay durumu; pasaportu olmayanlar listede "Yok" görünür.
 const idCards = ref(new Map<number, IdCard>())
 const search = ref('')
 const regions = ref<Region[]>([])
@@ -183,7 +183,7 @@ onMounted(async () => {
       <table v-else class="table">
         <thead>
           <tr>
-            <th class="id-col">Kimlik</th>
+            <th class="id-col">Pasaport</th>
             <th>Ad Soyad</th>
             <th class="num">Yaş</th>
             <th>Bölge</th>

@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import { getRoomBoard } from '@/api/accommodation'
+import { listAgencyPilgrims } from '@/api/agency'
 import { getCashboxBalances } from '@/api/cashboxes'
 import { getAccounts, listPayments } from '@/api/payments'
 import { useAuthStore } from '@/stores/auth'
@@ -9,6 +10,7 @@ import type { AccountBalance, CashboxBalance, Payment, RoomBoard } from '@/types
 import { formatDate, formatMoney } from '@/utils/accommodation'
 import { totalsByCurrency } from '@/utils/cash'
 import { ratio, summarizeAccommodation, summarizeMoney } from '@/utils/dashboard'
+import { countPassports } from '@/utils/passports'
 import { PAYMENT_METHOD_LABELS } from '@/utils/payments'
 
 const auth = useAuthStore()
@@ -17,6 +19,8 @@ const board = ref<RoomBoard>({ rooms: [], pilgrims: [] })
 const accounts = ref<AccountBalance[]>([])
 const recent = ref<Payment[]>([])
 const cashboxes = ref<CashboxBalance[]>([])
+/** Pasaport onay sayıları (admin ve acente); yüklenemezse uyarı gösterilmez. */
+const passports = ref<ReturnType<typeof countPassports> | null>(null)
 const loading = ref(false)
 const error = ref('')
 
@@ -63,6 +67,8 @@ async function load() {
   loading.value = true
   error.value = ''
   try {
+    // Pasaport onayını acente yapar, admin sorunluları yeniden ister; ikisine de sayılar gösterilir.
+    if (isAdmin.value || isAgency.value) loadPassports()
     // Tahsilat, hesap ve kasa verisi yalnızca admine açık; bölge yöneticisi ve acente panoyu görür.
     if (!isAdmin.value) {
       board.value = await getRoomBoard()
@@ -85,6 +91,14 @@ async function load() {
   }
 }
 
+async function loadPassports() {
+  try {
+    passports.value = countPassports((await listAgencyPilgrims()).map((p) => p.idCard))
+  } catch {
+    passports.value = null
+  }
+}
+
 onMounted(load)
 </script>
 
@@ -101,6 +115,28 @@ onMounted(load)
     </div>
 
     <div v-if="error" class="alert alert-error" role="alert">{{ error }}</div>
+
+    <RouterLink
+      v-if="isAgency && passports?.pending"
+      :to="{ name: 'passports', query: { durum: 'pending' } }"
+      class="card notice"
+    >
+      <span
+        ><strong>{{ num.format(passports.pending) }} pasaport</strong> onayınızı bekliyor.</span
+      >
+      <span class="notice-link">İncele →</span>
+    </RouterLink>
+    <RouterLink
+      v-if="isAdmin && passports?.reported"
+      :to="{ name: 'passports', query: { durum: 'reported' } }"
+      class="card notice notice-error"
+    >
+      <span
+        >Acente <strong>{{ num.format(passports.reported) }} pasaport</strong> için sorun bildirdi;
+        yeniden talep etmeniz bekleniyor.</span
+      >
+      <span class="notice-link">İncele →</span>
+    </RouterLink>
 
     <div class="tiles">
       <!-- Bölge yöneticisi tüm bölgelerin toplamını da, kendi bölgelerininkini de görür. -->
@@ -360,6 +396,34 @@ onMounted(load)
 
 .alert {
   margin-bottom: 1rem;
+}
+
+/* Pasaport uyarısı: tıklanınca ilgili sekmede Pasaportlar sayfası açılır. */
+.notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  margin-bottom: 1rem;
+  padding: 0.875rem 1.25rem;
+  border-left: 4px solid var(--color-warning);
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.notice-error {
+  border-left-color: var(--color-error);
+}
+
+.notice:hover {
+  background: var(--color-hover);
+}
+
+.notice-link {
+  color: var(--color-primary);
+  font-weight: 600;
+  white-space: nowrap;
 }
 
 .small {

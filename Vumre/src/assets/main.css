@@ -213,6 +213,11 @@
   color: var(--color-error);
 }
 
+.badge-info {
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+}
+
 .btn-sm {
   padding: 0.25rem 0.625rem;
   font-size: 0.875rem;

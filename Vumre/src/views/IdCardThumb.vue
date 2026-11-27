@@ -1,7 +1,9 @@
 <script setup lang="ts">
-// Listelerdeki kimlik küçük resmi: görsel tıklanınca sayfada büyütülür, PDF yeni sekmede açılır.
+// Listelerdeki pasaport küçük resmi ve onay durumu: görsel tıklanınca sayfada büyütülür, PDF yeni
+// sekmede açılır.
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import type { IdCard } from '@/types/payload'
+import { PASSPORT_STATUS_BADGES, PASSPORT_STATUS_LABELS } from '@/utils/passports'
 
 const props = defineProps<{ card: IdCard | null; name: string }>()
 
@@ -25,23 +27,34 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 </script>
 
 <template>
-  <button
-    v-if="card"
-    type="button"
-    class="id-thumb"
-    :aria-label="`${name} kimlik resmini aç`"
-    @click.stop="show"
-  >
-    <img v-if="isImage" :src="card.thumbnailUrl || card.url" alt="" loading="lazy" />
-    <span v-else class="file-icon">PDF</span>
-  </button>
+  <div v-if="card" class="id-cell">
+    <button
+      type="button"
+      class="id-thumb"
+      :aria-label="`${name} pasaportunu aç`"
+      @click.stop="show"
+    >
+      <img v-if="isImage" :src="card.thumbnailUrl || card.url" alt="" loading="lazy" />
+      <span v-else class="file-icon">PDF</span>
+    </button>
+    <span
+      class="badge status"
+      :class="PASSPORT_STATUS_BADGES[card.status]"
+      :title="card.note ? `Sorun: ${card.note}` : undefined"
+      >{{ PASSPORT_STATUS_LABELS[card.status] }}</span
+    >
+  </div>
   <span v-else class="badge">Yok</span>
 
   <Teleport to="body">
     <div v-if="open && card" class="lightbox" role="dialog" aria-modal="true" @click="open = false">
-      <img :src="card.url" :alt="`${name} kimlik resmi`" @click.stop />
+      <img :src="card.url" :alt="`${name} pasaportu`" @click.stop />
       <div class="lightbox-bar" @click.stop>
         <span>{{ name }}</span>
+        <span class="badge" :class="PASSPORT_STATUS_BADGES[card.status]">{{
+          PASSPORT_STATUS_LABELS[card.status]
+        }}</span>
+        <span v-if="card.note && card.status !== 'approved'">Sorun: {{ card.note }}</span>
         <a :href="card.url" target="_blank" rel="noopener" class="btn btn-secondary btn-sm"
           >Yeni sekmede aç</a
         >
@@ -52,6 +65,19 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 </template>
 
 <style scoped>
+.id-cell {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.status {
+  padding: 0 0.375rem;
+  font-size: 0.6875rem;
+  white-space: nowrap;
+}
+
 .id-thumb {
   display: block;
   width: 64px;

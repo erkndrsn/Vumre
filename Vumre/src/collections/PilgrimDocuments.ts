@@ -2,15 +2,23 @@ import path from 'path'
 import { fileURLToPath } from 'url'
 import { ValidationError, type CollectionConfig } from 'payload'
 
-import { adminOrManagedRegion, isAdmin, isAgency, managedRegionIds } from '../lib/access'
+import {
+  adminOnlyField,
+  adminOrManagedRegion,
+  isAdmin,
+  isAgency,
+  managedRegionIds,
+} from '../lib/access'
+import { PASSPORT_REVIEW_CONTEXT, passportReviewEndpoint } from '../lib/passportReview'
 import { relationId } from '../lib/rooms'
 
 const dirname = path.dirname(fileURLToPath(import.meta.url))
 
 /**
- * Umrecinin kimlik resmi ve diğer dokümanları (pasaport, vize, sağlık raporu vb.).
- * Kişisel veri olduğu için Media'nın aksine herkese açık değildir: dosyayı yalnızca admin ve
- * umrecinin bölgesinden sorumlu bölge yöneticisi görebilir. Acente yalnızca kimlik resimlerini görür.
+ * Umrecinin pasaport resmi ve diğer dokümanları (vize, sağlık raporu vb.). Pasaport `kind:
+ * 'idCard'` olarak tutulur. Kişisel veri olduğu için Media'nın aksine herkese açık değildir:
+ * dosyayı yalnızca admin ve umrecinin bölgesinden sorumlu bölge yöneticisi görebilir. Acente
+ * yalnızca pasaportları görür; onaylar ya da sorun bildirir (bkz. src/lib/passportReview.ts).
  */
 export const PilgrimDocuments: CollectionConfig = {
   slug: 'pilgrim-documents',
@@ -31,6 +39,7 @@ export const PilgrimDocuments: CollectionConfig = {
     defaultColumns: ['filename', 'pilgrim', 'kind', 'note', 'createdAt'],
   },
   defaultSort: '-createdAt',
+  endpoints: [passportReviewEndpoint],
   upload: {
     staticDir: path.resolve(dirname, '../../uploads/pilgrim-documents'),
     mimeTypes: ['image/*', 'application/pdf'],
@@ -53,16 +62,70 @@ export const PilgrimDocuments: CollectionConfig = {
       required: true,
       defaultValue: 'other',
       options: [
-        { label: 'Kimlik', value: 'idCard' },
+        { label: 'Pasaport', value: 'idCard' },
         { label: 'Diğer doküman', value: 'other' },
       ],
     },
     { name: 'note', label: 'Açıklama', type: 'text' },
+    // Pasaport onayı. Yalnızca inceleme endpoint'i (ve admin) yazar; yeni pasaport yüklenince yeni
+    // kayıt açıldığı için durum yeniden "Onay bekliyor" olur.
+    {
+      name: 'reviewStatus',
+      label: 'Onay durumu',
+      type: 'select',
+      defaultValue: 'pending',
+      index: true,
+      options: [
+        { label: 'Onay bekliyor', value: 'pending' },
+        { label: 'Onaylı', value: 'approved' },
+        { label: 'Sorunlu', value: 'reported' },
+        { label: 'Yeniden istendi', value: 'requested' },
+      ],
+      access: { create: adminOnlyField, update: adminOnlyField },
+      admin: {
+        position: 'sidebar',
+        condition: (data) => data?.kind === 'idCard',
+        description:
+          'Acente pasaportu onaylar ya da sorun bildirir; admin sorunlu pasaportu yeniden ister.',
+      },
+    },
+    {
+      name: 'reviewNote',
+      label: 'Bildirilen sorun',
+      type: 'textarea',
+      access: { create: adminOnlyField, update: adminOnlyField },
+      admin: { position: 'sidebar', condition: (data) => data?.kind === 'idCard' },
+    },
+    {
+      name: 'reviewedAt',
+      label: 'Acentenin inceleme tarihi',
+      type: 'date',
+      access: { create: adminOnlyField, update: adminOnlyField },
+      admin: {
+        position: 'sidebar',
+        readOnly: true,
+        condition: (data) => data?.kind === 'idCard',
+        date: { pickerAppearance: 'dayAndTime' },
+      },
+    },
+    {
+      name: 'requestedAt',
+      label: 'Yeniden istenme tarihi',
+      type: 'date',
+      access: { create: adminOnlyField, update: adminOnlyField },
+      admin: {
+        position: 'sidebar',
+        readOnly: true,
+        condition: (data) => data?.kind === 'idCard',
+        date: { pickerAppearance: 'dayAndTime' },
+      },
+    },
   ],
   hooks: {
     beforeChange: [
-      async ({ data, originalDoc, req }) => {
-        if (!req.user || isAdmin(req.user)) return data
+      async ({ context, data, originalDoc, req }) => {
+        // Acentenin onay/sorun bildirimi bölge denetimine takılmaz; yetkiyi endpoint denetler.
+        if (!req.user || isAdmin(req.user) || context[PASSPORT_REVIEW_CONTEXT]) return data
         const pilgrimId = relationId(data.pilgrim ?? originalDoc?.pilgrim)
         const pilgrim = pilgrimId
           ? await req.payload
@@ -86,7 +149,7 @@ export const PilgrimDocuments: CollectionConfig = {
       },
     ],
     afterChange: [
-      // Her umrecinin tek kimlik resmi olur; yenisi yüklenince eskisi (dosyasıyla) silinir.
+      // Her umrecinin tek pasaportu olur; yenisi yüklenince eskisi (dosyasıyla) silinir.
       async ({ doc, req }) => {
         if (doc.kind !== 'idCard') return doc
         await req.payload.delete({

@@ -499,6 +499,13 @@ export interface PilgrimDocument {
   pilgrim: number | Pilgrim;
   kind: 'idCard' | 'other';
   note?: string | null;
+  /**
+   * Acente pasaportu onaylar ya da sorun bildirir; admin sorunlu pasaportu yeniden ister.
+   */
+  reviewStatus?: ('pending' | 'approved' | 'reported' | 'requested') | null;
+  reviewNote?: string | null;
+  reviewedAt?: string | null;
+  requestedAt?: string | null;
   updatedAt: string;
   createdAt: string;
   url?: string | null;
@@ -856,6 +863,10 @@ export interface PilgrimDocumentsSelect<T extends boolean = true> {
   pilgrim?: T;
   kind?: T;
   note?: T;
+  reviewStatus?: T;
+  reviewNote?: T;
+  reviewedAt?: T;
+  requestedAt?: T;
   updatedAt?: T;
   createdAt?: T;
   url?: T;

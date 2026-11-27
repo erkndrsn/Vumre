@@ -112,8 +112,10 @@ onMounted(load)
 
     <p class="muted intro">
       Acente tüm umrecilerin yalnızca adını, soyadını, doğum tarihini, uçuş noktasını, odasını ve
-      kimlik resmini görür. Oda yerleşimini ve paneldeki oda/yatak doluluğunu görüntüler; hiçbir
-      kaydı değiştiremez. Kasa, tahsilat, ücret, iletişim ve bölge bilgileri ona kapalıdır.
+      pasaportunu görür. Pasaportları onaylar ya da sorun bildirir; sorunlu pasaportları siz
+      Pasaportlar sayfasından yeniden istersiniz. Oda yerleşimini ve paneldeki oda/yatak doluluğunu
+      görüntüler; başka hiçbir kaydı değiştiremez. Kasa, tahsilat, ücret, iletişim ve bölge
+      bilgileri ona kapalıdır.
     </p>
 
     <div v-if="error" class="alert alert-error" role="alert">{{ error }}</div>
