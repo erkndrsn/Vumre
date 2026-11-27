@@ -83,6 +83,12 @@ const router = createRouter({
           meta: { title: 'Umreciler', agency: true },
         },
         {
+          path: 'acente/kimlikler',
+          name: 'agency-id-cards',
+          component: () => import('@/views/AgencyIdCardsView.vue'),
+          meta: { title: 'Kimlikler', agency: true },
+        },
+        {
           path: 'tahsilat',
           name: 'payments',
           component: () => import('@/views/PaymentsView.vue'),
@@ -172,7 +178,7 @@ router.beforeEach(async (to) => {
     return { name: 'dashboard' }
   }
   if (!auth.isAuthenticated || auth.isAdmin || to.meta.public) return
-  // Acente yalnızca panele, kendi umreci listesine ve oda yerleşimine girer.
+  // Acente yalnızca panele, kendi umreci listesine, kimlik sayfasına ve oda yerleşimine girer.
   if (auth.isAgency) {
     if (!to.meta.agency) return { name: 'agency-pilgrims' }
     return

@@ -49,13 +49,14 @@ async function handleLogout() {
           :class="{ active: pilgrimsActive }"
           >Umreciler</RouterLink
         >
-        <RouterLink
-          v-if="auth.isAgency"
-          to="/acente/umreciler"
-          class="nav-link"
-          active-class="active"
-          >Umreciler</RouterLink
-        >
+        <template v-if="auth.isAgency">
+          <RouterLink to="/acente/umreciler" class="nav-link" active-class="active"
+            >Umreciler</RouterLink
+          >
+          <RouterLink to="/acente/kimlikler" class="nav-link" active-class="active"
+            >Kimlikler</RouterLink
+          >
+        </template>
         <RouterLink v-else to="/umreciler/bolge-listesi" class="nav-link" active-class="active"
           >Bölge Listesi</RouterLink
         >
