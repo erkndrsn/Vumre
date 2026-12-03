@@ -54,6 +54,8 @@ export interface CashboxLike {
 export interface CashMovement {
   cashbox?: Id | { id: Id } | null
   amount?: number | null
+  /** Tahsilat türü; `donation` bağıştır. Giderlerde yoktur. */
+  kind?: string | null
 }
 
 /** Kasalar arası virman: `from` kasasından `amount` çıkar, `to` kasasına `toAmount` girer. */
@@ -65,8 +67,10 @@ export interface TransferMovement {
 }
 
 export interface CashTotals {
-  /** Tahsilatlar. */
+  /** Tahsilatlar (bağışlar dahil). */
   income: number
+  /** Tahsilatların bağış olan kısmı; `income` içindedir. */
+  donation: number
   /** Giderler (yapılan ödemeler). */
   expense: number
   transferIn: number
@@ -96,7 +100,10 @@ export function summarizeCashboxes(
   transfers: TransferMovement[],
 ): CashboxBalance[] {
   const totals = new Map(
-    cashboxes.map((c) => [String(c.id), { income: 0, expense: 0, transferIn: 0, transferOut: 0 }]),
+    cashboxes.map((c) => [
+      String(c.id),
+      { income: 0, donation: 0, expense: 0, transferIn: 0, transferOut: 0 },
+    ]),
   )
   const add = (
     id: string | null,
@@ -106,7 +113,10 @@ export function summarizeCashboxes(
     const entry = id === null ? undefined : totals.get(id)
     if (entry && amount) entry[key] += amount
   }
-  payments.forEach((p) => add(idOf(p.cashbox), 'income', p.amount))
+  payments.forEach((p) => {
+    add(idOf(p.cashbox), 'income', p.amount)
+    if (p.kind === 'donation') add(idOf(p.cashbox), 'donation', p.amount)
+  })
   expenses.forEach((e) => add(idOf(e.cashbox), 'expense', e.amount))
   transfers.forEach((t) => {
     add(idOf(t.from), 'transferOut', t.amount)
@@ -123,6 +133,7 @@ export function summarizeCashboxes(
         kind: c.kind ?? 'cash',
         active: c.active !== false,
         income: roundMoney(t.income),
+        donation: roundMoney(t.donation),
         expense: roundMoney(t.expense),
         transferIn: roundMoney(t.transferIn),
         transferOut: roundMoney(t.transferOut),
@@ -141,6 +152,25 @@ export interface CurrencyCashTotal {
   currency: string
   balance: number
   cashboxCount: number
+}
+
+export interface CurrencyDonationTotal {
+  currency: string
+  donation: number
+}
+
+/**
+ * Döviz bazında alınan toplam bağış (dövizler birbirine çevrilmez). Pasif kasalara alınmış
+ * bağışlar da sayılır; bağışı olmayan dövizler listelenmez.
+ */
+export function donationsByCurrency(balances: CashboxBalance[]): CurrencyDonationTotal[] {
+  const map = new Map<string, number>()
+  for (const b of balances) {
+    if (b.donation) map.set(b.currency, roundMoney((map.get(b.currency) ?? 0) + b.donation))
+  }
+  return [...map]
+    .map(([currency, donation]) => ({ currency, donation }))
+    .sort((a, b) => a.currency.localeCompare(b.currency))
 }
 
 /** Döviz bazında tüm kasaların toplam bakiyesi (dövizler birbirine çevrilmez). */

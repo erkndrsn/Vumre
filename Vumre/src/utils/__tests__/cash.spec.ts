@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { buildLedger, summarizeCashboxes, totalsByCurrency, type LedgerMovement } from '../cash'
+import {
+  buildLedger,
+  donationsByCurrency,
+  summarizeCashboxes,
+  totalsByCurrency,
+  type LedgerMovement,
+} from '../cash'
 
 const boxes = [
   { id: 1, name: 'Nakit USD', currency: 'USD', kind: 'cash' as const, active: true },
@@ -70,6 +76,31 @@ describe('totalsByCurrency', () => {
     expect(totalsByCurrency(s)).toEqual([
       { currency: 'SAR', balance: 50, cashboxCount: 1 },
       { currency: 'USD', balance: 100.2, cashboxCount: 2 },
+    ])
+  })
+})
+
+describe('donationsByCurrency', () => {
+  it('bağışları tahsilata dahil sayar, döviz bazında ve pasif kasalar dahil toplar', () => {
+    const s = summarizeCashboxes(
+      boxes,
+      [
+        { cashbox: 1, amount: 100, kind: 'room' },
+        { cashbox: 1, amount: 50.1, kind: 'donation' },
+        { cashbox: 2, amount: 20, kind: 'donation' },
+        { cashbox: 3, amount: 75 },
+        { cashbox: 4, amount: 10, kind: 'donation' },
+      ],
+      [],
+      [],
+    )
+    const byId = Object.fromEntries(s.map((b) => [b.id, b]))
+    expect(byId[1]).toMatchObject({ income: 150.1, donation: 50.1, balance: 150.1 })
+    expect(byId[3]).toMatchObject({ income: 75, donation: 0 })
+    // Bağışı olmayan SAR listelenmez.
+    expect(donationsByCurrency(s)).toEqual([
+      { currency: 'EUR', donation: 10 },
+      { currency: 'USD', donation: 70.1 },
     ])
   })
 })

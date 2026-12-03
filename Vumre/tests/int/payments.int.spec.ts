@@ -5,6 +5,7 @@ import { testCashboxes } from '../helpers/cashboxes'
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
+import { getCashboxBalances } from '@/lib/cash'
 import { getBalances } from '@/lib/payments'
 import { balanceStatus, fillReminder, whatsappPhone } from '@/utils/payments'
 
@@ -378,6 +379,9 @@ describe('Tahsilat ve borç takibi', () => {
   it('bağışı borçtan düşmez; borç kapanmış olsa da alır', async () => {
     const room = await createRoom(1000)
     const p = await createPilgrim('Bağışçı', room.id)
+    const boxId = await cashboxes.of('USD')
+    const boxTotals = async () => (await getCashboxBalances(req)).find((b) => b.id === boxId)!
+    const before = await boxTotals()
     await pay(p.id, 400)
 
     // Kalan borçtan fazla da olsa bağış alınır; borca yazılmaz.
@@ -396,6 +400,11 @@ describe('Tahsilat ve borç takibi', () => {
     expect((await balanceOf(p.id)).status).toBe('paid')
     await pay(p.id, 100, undefined, 'donation')
     expect(await balanceOf(p.id)).toMatchObject({ paid: 1000, balance: 0, status: 'paid' })
+
+    // Kasada bağışlar tahsilata dahildir, ayrıca bağış toplamında da görünür.
+    const after = await boxTotals()
+    expect(after.income - before.income).toBeCloseTo(3600)
+    expect(after.donation - before.donation).toBeCloseTo(2600)
 
     // Bağış oda ücretine çevrilirken borç sınırı uygulanır.
     expect(

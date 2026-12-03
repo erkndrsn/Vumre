@@ -25,7 +25,7 @@ export async function getCashboxBalances(req: PayloadRequest): Promise<CashboxBa
     }),
     req.payload.find({
       collection: 'payments',
-      select: { cashbox: true, amount: true },
+      select: { cashbox: true, amount: true, kind: true },
       ...common,
     }),
     req.payload.find({
@@ -145,7 +145,7 @@ export async function getCashboxLedger(
 
   const [balance] = summarizeCashboxes(
     [cashbox],
-    payments.docs.map((p) => ({ cashbox: cashboxId, amount: p.amount })),
+    payments.docs.map((p) => ({ cashbox: cashboxId, amount: p.amount, kind: p.kind })),
     expenses.docs.map((e) => ({ cashbox: cashboxId, amount: e.amount })),
     transfers.docs.map((t) => ({
       from: relationId(t.from),

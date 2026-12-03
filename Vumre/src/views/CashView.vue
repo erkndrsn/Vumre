@@ -25,6 +25,7 @@ import { CURRENCIES, formatDate, formatMoney } from '@/utils/accommodation'
 import {
   CASHBOX_KIND_LABELS,
   CASHBOX_KIND_OPTIONS,
+  donationsByCurrency,
   EXPENSE_CATEGORY_LABELS,
   EXPENSE_CATEGORY_OPTIONS,
   totalsByCurrency,
@@ -68,6 +69,8 @@ const error = ref('')
 const success = ref('')
 
 const totals = computed(() => totalsByCurrency(balances.value.filter((b) => b.active)))
+// Bağış toplamı pasif kasalara alınmış bağışları da kapsar.
+const donations = computed(() => donationsByCurrency(balances.value))
 const activeBoxes = computed(() => balances.value.filter((b) => b.active))
 const boxById = (id: number | null) => balances.value.find((b) => b.id === id)
 
@@ -343,12 +346,16 @@ onMounted(load)
       USD kasası, TL banka hesabı).
     </p>
     <template v-else>
-      <div v-if="totals.length" class="totals">
+      <div v-if="totals.length || donations.length" class="totals">
         <div v-for="t in totals" :key="t.currency" class="card total">
           <span class="muted">Toplam {{ t.currency }} ({{ t.cashboxCount }} kasa)</span>
           <strong :class="{ negative: t.balance < 0 }">{{
             formatMoney(t.balance, t.currency)
           }}</strong>
+        </div>
+        <div v-for="d in donations" :key="`donation-${d.currency}`" class="card total donation">
+          <span class="muted">Toplam bağış {{ d.currency }}</span>
+          <strong>{{ formatMoney(d.donation, d.currency) }}</strong>
         </div>
       </div>
 
@@ -366,6 +373,10 @@ onMounted(load)
             <div>
               <dt>Tahsilat</dt>
               <dd>{{ formatMoney(b.income) }}</dd>
+            </div>
+            <div v-if="b.donation">
+              <dt>Bağış (tahsilata dahil)</dt>
+              <dd>{{ formatMoney(b.donation) }}</dd>
             </div>
             <div>
               <dt>Ödemeler</dt>
@@ -644,6 +655,10 @@ h2 {
   font-size: 1.25rem;
   font-variant-numeric: tabular-nums;
   color: var(--color-success);
+}
+
+.total.donation strong {
+  color: var(--color-primary);
 }
 
 .cash-grid,
