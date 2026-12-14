@@ -90,6 +90,7 @@ async function handleLogout() {
           <RouterLink to="/acente-kullanicilari" class="nav-link" active-class="active"
             >Acente Kullanıcıları</RouterLink
           >
+          <RouterLink to="/yedekleme" class="nav-link" active-class="active">Yedekleme</RouterLink>
         </template>
       </nav>
 

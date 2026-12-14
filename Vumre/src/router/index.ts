@@ -157,6 +157,12 @@ const router = createRouter({
           meta: { title: 'Oda Tipleri' },
         },
         {
+          path: 'yedekleme',
+          name: 'backup',
+          component: () => import('@/views/BackupView.vue'),
+          meta: { title: 'Yedekleme' },
+        },
+        {
           path: ':pathMatch(.*)*',
           name: 'not-found',
           component: () => import('@/views/NotFoundView.vue'),

@@ -21,6 +21,7 @@ import { Expenses } from './collections/Expenses'
 import { Cashboxes } from './collections/Cashboxes'
 import { CashTransfers } from './collections/CashTransfers'
 import { backfillUserRoles } from './lib/access'
+import { backupEndpoint } from './lib/backup'
 import { backfillCashboxes } from './lib/cash'
 import { backfillPaymentDebt } from './lib/payments'
 
@@ -75,6 +76,8 @@ export default buildConfig({
     Expenses,
     CashTransfers,
   ],
+  // Yedek indirme (yalnızca admin): GET /api/backup, /api/backup?files=1
+  endpoints: [backupEndpoint],
   editor: lexicalEditor(),
   secret: process.env.PAYLOAD_SECRET || '',
   typescript: {
