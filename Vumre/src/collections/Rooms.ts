@@ -2,6 +2,7 @@ import { APIError, ValidationError, type CollectionConfig } from 'payload'
 
 import { adminOnlyAccess } from '../lib/access'
 import { bulkCreateRoomsEndpoint, roomBoardEndpoint } from '../lib/roomBoard'
+import { exportRoomsEndpoint } from '../lib/roomExport'
 import {
   ROOM_STATUS_OPTIONS,
   countOccupants,
@@ -28,7 +29,7 @@ export const Rooms: CollectionConfig = {
     ],
   },
   defaultSort: 'roomNumber',
-  endpoints: [roomBoardEndpoint, bulkCreateRoomsEndpoint],
+  endpoints: [roomBoardEndpoint, bulkCreateRoomsEndpoint, exportRoomsEndpoint],
   fields: [
     { name: 'roomNumber', label: 'Oda numarası', type: 'text', required: true, unique: true },
     {

@@ -20,7 +20,8 @@ import {
 } from './access'
 
 /** Oda yerleşimini admin, tüm bölge yöneticileri ve acenteler görür. */
-const canViewBoard = (user: unknown) => isAdmin(user) || isRegionManager(user) || isAgency(user)
+export const canViewBoard = (user: unknown) =>
+  isAdmin(user) || isRegionManager(user) || isAgency(user)
 
 export const MAX_BULK_ROOMS = 500
 export const MAX_ASSIGN = 200

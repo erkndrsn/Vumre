@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
 import { assignPilgrims, bulkCreateRooms, getRoomBoard } from '@/api/accommodation'
+import { download } from '@/api/client'
 import { find } from '@/api/collections'
 import { createGroup } from '@/api/paymentGroups'
 import { useAuthStore } from '@/stores/auth'
@@ -407,6 +408,20 @@ async function submitQuick() {
   if (await createRooms(quick.roomType, [quick.roomNumber.trim()])) quick.roomNumber = ''
 }
 
+// Oda yerleşimi Excel'i (sunucuda exceljs ile üretilir): odalar ve odasızlar ayrı sayfada.
+const exporting = ref(false)
+async function exportExcel() {
+  exporting.value = true
+  error.value = ''
+  try {
+    await download('/rooms/export', 'oda-yerlesimi.xlsx')
+  } catch (e) {
+    error.value = e instanceof Error ? e.message : 'Excel dosyası indirilemedi.'
+  } finally {
+    exporting.value = false
+  }
+}
+
 function genderShort(g: Gender) {
   return g === 'male' ? 'E' : 'K'
 }
@@ -467,6 +482,14 @@ onMounted(async () => {
             Geniş
           </button>
         </div>
+        <button
+          type="button"
+          class="btn btn-secondary"
+          :disabled="exporting || !rooms.length"
+          @click="exportExcel"
+        >
+          {{ exporting ? 'Hazırlanıyor…' : "Excel'e aktar" }}
+        </button>
         <button
           v-if="isAdmin"
           class="btn btn-primary"

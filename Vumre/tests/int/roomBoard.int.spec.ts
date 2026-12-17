@@ -1,10 +1,12 @@
 // @vitest-environment node
+import ExcelJS from 'exceljs'
 import { createLocalReq, getPayload, Payload, type PayloadRequest } from 'payload'
 import config from '@/payload.config'
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import { assignPilgrims, createRooms, getRoomBoard } from '@/lib/roomBoard'
+import { buildRoomExport } from '@/lib/roomExport'
 import { expandRoomRange } from '@/utils/accommodation'
 import type { RoomType } from '@/payload-types'
 
@@ -237,5 +239,45 @@ describe('Oda yerleşim panosu', () => {
 
     const board = await getRoomBoard(req)
     expect(board.pilgrims.find((x) => x.id === p.id)).toMatchObject({ age: 40, infant: false })
+  })
+
+  it('yerleşimi Excel’e oda oda, odasızları ayrı sayfaya yazar', async () => {
+    const type = await createRoomType(2)
+    const full = await createRoom('X10', type)
+    const empty = await createRoom('X9', type)
+    const a = await createPilgrim('Zehra', 'female')
+    const b = await createPilgrim('Ayşe', 'female')
+    const loose = await createPilgrim('Odasız')
+    await assignPilgrims(req, { room: full.id, pilgrims: [a.id, b.id] })
+
+    const wb = new ExcelJS.Workbook()
+    await wb.xlsx.load(await buildRoomExport(req))
+    const sheet = wb.getWorksheet('Oda Yerleşimi')!
+    const header = (sheet.getRow(1).values as ExcelJS.CellValue[]).slice(1)
+    const col = (name: string) => header.indexOf(name) + 1
+    const rows: ExcelJS.Row[] = []
+    sheet.eachRow((row, n) => {
+      const no = String(row.getCell(col('Oda No')).value)
+      if (n > 1 && (no === full.roomNumber || no === empty.roomNumber)) rows.push(row)
+    })
+    // Oda numaraları sayısal sıralanır (X9, X10); kişiler odada ada göre.
+    expect(
+      rows.map((r) => [r.getCell(col('Oda No')).value, r.getCell(col('Ad Soyad')).value]),
+    ).toEqual([
+      [empty.roomNumber, null],
+      [full.roomNumber, 'Ayşe Pano'],
+      [full.roomNumber, 'Zehra Pano'],
+    ])
+    expect(header).not.toContain('Kapasite')
+    expect(header).not.toContain('Dolu')
+    expect(header).not.toContain('Sıra')
+    expect(header).not.toContain('Bölge')
+    expect(header).not.toContain('Ödeme Grubu')
+    expect(header).not.toContain('Uçuş Noktası')
+
+    const names: unknown[] = []
+    wb.getWorksheet('Odasız')!.eachRow((row) => names.push(row.getCell(2).value))
+    expect(names).toContain(loose.fullName)
+    expect(names).not.toContain('Ayşe Pano')
   })
 })
