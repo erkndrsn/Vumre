@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Yüklemeden önce görseli kırpma ve döndürme penceresi (pasaport resmi için).
+// Yüklemeden önce görseli kırpma ve döndürme penceresi (pasaport ve vize resmi için).
 // Döndürülmüş görsel bir canvas'a çizilir; kırpma alanı bu canvas üzerinde 0-1 aralığında tutulur.
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 

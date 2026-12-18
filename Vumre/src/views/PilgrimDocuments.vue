@@ -1,6 +1,7 @@
 <script setup lang="ts">
-// Umreci detayındaki pasaport ve doküman bölümü (PilgrimFormView içinde kullanılır). Pasaportun
+// Umreci detayındaki pasaport, vize ve doküman bölümü (PilgrimFormView içinde kullanılır). Pasaportun
 // onay durumu ve acentenin bildirdiği sorun burada görünür; yeni pasaport yüklenince yeniden onaya düşer.
+// Pasaport ve vizeden umreci başına bir tane olur; yenisi yüklenince eskisinin yerini alır.
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { listDocuments, removeDocument, uploadDocument } from '@/api/pilgrimDocuments'
 import type { PilgrimDocument, PilgrimDocumentKind } from '@/types/payload'
@@ -16,15 +17,22 @@ const uploading = ref<PilgrimDocumentKind | null>(null)
 const error = ref('')
 const note = ref('')
 const preview = ref<PilgrimDocument | null>(null)
-/** Kırpma/döndürme penceresinde açık pasaport görseli. */
-const editing = ref<File | null>(null)
+
+/** Umreci başına tek tutulan doküman türleri. */
+type SingleKind = Exclude<PilgrimDocumentKind, 'other'>
+const SINGLE_LABELS: Record<SingleKind, string> = { idCard: 'Pasaport', visa: 'Vize' }
+
+/** Kırpma/döndürme penceresinde açık pasaport ya da vize görseli. */
+const editing = ref<{ kind: SingleKind; file: File } | null>(null)
 
 const idInput = ref<HTMLInputElement | null>(null)
+const visaInput = ref<HTMLInputElement | null>(null)
 const docInput = ref<HTMLInputElement | null>(null)
 
 const idCard = computed(() => documents.value.find((d) => d.kind === 'idCard') ?? null)
 const idStatus = computed(() => idCard.value?.reviewStatus ?? 'pending')
-const others = computed(() => documents.value.filter((d) => d.kind !== 'idCard'))
+const visa = computed(() => documents.value.find((d) => d.kind === 'visa') ?? null)
+const others = computed(() => documents.value.filter((d) => d.kind === 'other'))
 
 const isImage = (d: PilgrimDocument) => !!d.mimeType?.startsWith('image/')
 const thumbOf = (d: PilgrimDocument) => d.sizes?.thumbnail?.url || d.url || ''
@@ -54,43 +62,44 @@ async function upload(kind: PilgrimDocumentKind, list: File[]) {
     error.value = e instanceof Error ? e.message : 'Dosya yüklenemedi.'
   } finally {
     uploading.value = null
-    if (idInput.value) idInput.value.value = ''
-    if (docInput.value) docInput.value.value = ''
+    for (const input of [idInput, visaInput, docInput]) if (input.value) input.value.value = ''
     await load()
   }
 }
 
-/** Pasaport görseli önce kırpma/döndürme penceresinde açılır; PDF doğrudan yüklenir. */
-function pickIdCard(files: FileList | null | undefined) {
-  const file = files?.[0]
-  if (idInput.value) idInput.value.value = ''
+/** Pasaport/vize görseli önce kırpma/döndürme penceresinde açılır; PDF doğrudan yüklenir. */
+function pickSingle(kind: SingleKind, input: HTMLInputElement) {
+  const file = input.files?.[0]
+  input.value = ''
   if (!file) return
-  if (file.type.startsWith('image/')) editing.value = file
-  else upload('idCard', [file])
+  if (file.type.startsWith('image/')) editing.value = { kind, file }
+  else upload(kind, [file])
 }
 
-/** Yüklü pasaport resmini yeniden düzenlemek için indirip pencerede açar. */
-async function editIdCard() {
-  const doc = idCard.value
-  if (!doc?.url) return
+/** Yüklü pasaport/vize resmini yeniden düzenlemek için indirip pencerede açar. */
+async function editSingle(doc: PilgrimDocument) {
+  if (!doc.url || doc.kind === 'other') return
+  const kind = doc.kind
   error.value = ''
   try {
     const res = await fetch(doc.url, { credentials: 'include' })
     if (!res.ok) throw new Error()
     const blob = await res.blob()
-    editing.value = new File([blob], doc.filename || 'pasaport.jpg', { type: blob.type })
+    const name = doc.filename || `${kind === 'visa' ? 'vize' : 'pasaport'}.jpg`
+    editing.value = { kind, file: new File([blob], name, { type: blob.type }) }
   } catch {
-    error.value = 'Pasaport resmi açılamadı.'
+    error.value = `${SINGLE_LABELS[kind]} resmi açılamadı.`
   }
 }
 
 function onCropped(file: File) {
+  const kind = editing.value?.kind
   editing.value = null
-  upload('idCard', [file])
+  if (kind) upload(kind, [file])
 }
 
 async function destroy(doc: PilgrimDocument) {
-  const what = doc.kind === 'idCard' ? 'Pasaport' : 'Bu doküman'
+  const what = doc.kind === 'other' ? 'Bu doküman' : SINGLE_LABELS[doc.kind]
   if (!confirm(`${what} silinsin mi?`)) return
   error.value = ''
   try {
@@ -122,7 +131,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 
 <template>
   <div class="card block">
-    <h2>Pasaport ve dokümanlar</h2>
+    <h2>Pasaport, vize ve dokümanlar</h2>
 
     <div v-if="error" class="alert alert-error" role="alert">{{ error }}</div>
 
@@ -161,7 +170,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
           type="file"
           accept="image/*,application/pdf"
           hidden
-          @change="pickIdCard(($event.target as HTMLInputElement).files)"
+          @change="pickSingle('idCard', $event.target as HTMLInputElement)"
         />
         <button
           type="button"
@@ -182,11 +191,51 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
           type="button"
           class="btn btn-secondary btn-sm"
           :disabled="!!uploading"
-          @click="editIdCard"
+          @click="editSingle(idCard)"
         >
           Kırp / döndür
         </button>
         <button v-if="idCard" type="button" class="btn btn-danger btn-sm" @click="destroy(idCard)">
+          Sil
+        </button>
+      </div>
+    </div>
+
+    <div class="id-section">
+      <h3>Vize</h3>
+      <div v-if="visa" class="id-card">
+        <button type="button" class="id-image" @click="open(visa)">
+          <img v-if="isImage(visa)" :src="visa.url ?? ''" alt="Vize" />
+          <span v-else class="file-icon">PDF · {{ visa.filename }}</span>
+        </button>
+      </div>
+      <p v-else-if="!loading" class="muted">Vize yüklenmedi.</p>
+      <div class="actions-row">
+        <input
+          ref="visaInput"
+          type="file"
+          accept="image/*,application/pdf"
+          hidden
+          @change="pickSingle('visa', $event.target as HTMLInputElement)"
+        />
+        <button
+          type="button"
+          class="btn btn-secondary btn-sm"
+          :disabled="!!uploading"
+          @click="visaInput?.click()"
+        >
+          {{ uploading === 'visa' ? 'Yükleniyor…' : visa ? 'Yeni vize yükle' : 'Vize yükle' }}
+        </button>
+        <button
+          v-if="visa && isImage(visa)"
+          type="button"
+          class="btn btn-secondary btn-sm"
+          :disabled="!!uploading"
+          @click="editSingle(visa)"
+        >
+          Kırp / döndür
+        </button>
+        <button v-if="visa" type="button" class="btn btn-danger btn-sm" @click="destroy(visa)">
           Sil
         </button>
       </div>
@@ -220,7 +269,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
         <input
           v-model="note"
           class="note-input"
-          placeholder="Açıklama (isteğe bağlı, ör. Vize)"
+          placeholder="Açıklama (isteğe bağlı, ör. Sağlık raporu)"
           aria-label="Doküman açıklaması"
         />
         <input
@@ -242,12 +291,19 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
       </div>
     </div>
 
-    <ImageCropDialog v-if="editing" :file="editing" @done="onCropped" @cancel="editing = null" />
+    <ImageCropDialog
+      v-if="editing"
+      :file="editing.file"
+      @done="onCropped"
+      @cancel="editing = null"
+    />
 
     <div v-if="preview" class="lightbox" role="dialog" aria-modal="true" @click="preview = null">
       <img :src="preview.url ?? ''" :alt="preview.note || preview.filename || ''" @click.stop />
       <div class="lightbox-bar" @click.stop>
-        <span>{{ preview.kind === 'idCard' ? 'Pasaport' : preview.note || preview.filename }}</span>
+        <span>{{
+          preview.kind === 'other' ? preview.note || preview.filename : SINGLE_LABELS[preview.kind]
+        }}</span>
         <a :href="preview.url ?? ''" target="_blank" rel="noopener" class="btn btn-secondary btn-sm"
           >Yeni sekmede aç</a
         >

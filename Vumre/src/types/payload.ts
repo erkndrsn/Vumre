@@ -212,8 +212,11 @@ export interface Pilgrim {
   updatedAt: string
 }
 
-/** `idCard` umrecinin pasaportudur (alan adı geriye dönük uyum için değişmedi). */
-export type PilgrimDocumentKind = 'idCard' | 'other'
+/**
+ * `idCard` umrecinin pasaportudur (alan adı geriye dönük uyum için değişmedi), `visa` vizesi;
+ * ikisinden de umreci başına bir tane olur.
+ */
+export type PilgrimDocumentKind = 'idCard' | 'visa' | 'other'
 
 /** Pasaport onayı (backend: src/lib/passportReview.ts). */
 export type PassportStatus = 'pending' | 'approved' | 'reported' | 'requested'

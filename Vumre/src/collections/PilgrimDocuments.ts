@@ -14,9 +14,12 @@ import { relationId } from '../lib/rooms'
 
 const dirname = path.dirname(fileURLToPath(import.meta.url))
 
+/** Umreci başına yalnızca bir tane tutulan doküman türleri. */
+const SINGLE_KINDS: string[] = ['idCard', 'visa']
+
 /**
- * Umrecinin pasaport resmi ve diğer dokümanları (vize, sağlık raporu vb.). Pasaport `kind:
- * 'idCard'` olarak tutulur. Kişisel veri olduğu için Media'nın aksine herkese açık değildir:
+ * Umrecinin pasaport resmi, vizesi ve diğer dokümanları (sağlık raporu vb.). Pasaport `kind:
+ * 'idCard'`, vize `kind: 'visa'` olarak tutulur; ikisinden de umreci başına bir tane olur. Kişisel veri olduğu için Media'nın aksine herkese açık değildir:
  * dosyayı yalnızca admin ve umrecinin bölgesinden sorumlu bölge yöneticisi görebilir. Acente
  * yalnızca pasaportları görür; onaylar ya da sorun bildirir (bkz. src/lib/passportReview.ts).
  */
@@ -63,6 +66,7 @@ export const PilgrimDocuments: CollectionConfig = {
       defaultValue: 'other',
       options: [
         { label: 'Pasaport', value: 'idCard' },
+        { label: 'Vize', value: 'visa' },
         { label: 'Diğer doküman', value: 'other' },
       ],
     },
@@ -149,14 +153,14 @@ export const PilgrimDocuments: CollectionConfig = {
       },
     ],
     afterChange: [
-      // Her umrecinin tek pasaportu olur; yenisi yüklenince eskisi (dosyasıyla) silinir.
+      // Her umrecinin tek pasaportu ve tek vizesi olur; yenisi yüklenince eskisi (dosyasıyla) silinir.
       async ({ doc, req }) => {
-        if (doc.kind !== 'idCard') return doc
+        if (!SINGLE_KINDS.includes(doc.kind)) return doc
         await req.payload.delete({
           collection: 'pilgrim-documents',
           where: {
             pilgrim: { equals: relationId(doc.pilgrim) },
-            kind: { equals: 'idCard' },
+            kind: { equals: doc.kind },
             id: { not_equals: doc.id },
           },
           req,

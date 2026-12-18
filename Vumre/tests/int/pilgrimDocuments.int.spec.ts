@@ -20,7 +20,7 @@ const file = (name: string) => ({ data: png, mimetype: 'image/png', name, size: 
 
 const asManager = { overrideAccess: false } as const
 
-async function upload(pilgrim: number, kind: 'idCard' | 'other', req?: PayloadRequest) {
+async function upload(pilgrim: number, kind: 'idCard' | 'visa' | 'other', req?: PayloadRequest) {
   return payload.create({
     collection: 'pilgrim-documents',
     data: { pilgrim, kind },
@@ -84,6 +84,38 @@ describe('Umreci dokümanları', () => {
     expect(ids).toContain(second.id)
     expect(ids).toContain(other.id)
     expect(ids).not.toContain(first.id)
+  })
+
+  it('yeni vize yüklenince eskisi silinir, pasaport ve diğer dokümanlar kalır', async () => {
+    const passport = await upload(ownPilgrim, 'idCard')
+    const other = await upload(ownPilgrim, 'other')
+    const first = await upload(ownPilgrim, 'visa')
+    const second = await upload(ownPilgrim, 'visa')
+
+    const { docs } = await payload.find({
+      collection: 'pilgrim-documents',
+      where: { pilgrim: { equals: ownPilgrim } },
+    })
+    const ids = docs.map((d) => d.id)
+    expect(ids).toEqual(expect.arrayContaining([passport.id, other.id, second.id]))
+    expect(ids).not.toContain(first.id)
+  })
+
+  it('acente vizeyi göremez', async () => {
+    const visa = await upload(ownPilgrim, 'visa')
+    const agency = await payload.create({
+      collection: 'users',
+      data: { username: `doc-agency-${suffix}`, password: 'test-1234', role: 'agency' },
+    })
+    created.push({ collection: 'users', id: agency.id })
+    const req = await createLocalReq({ user: { ...agency, collection: 'users' } }, payload)
+    const { docs } = await payload.find({
+      collection: 'pilgrim-documents',
+      where: { id: { equals: visa.id } },
+      req,
+      ...asManager,
+    })
+    expect(docs).toEqual([])
   })
 
   it('bölge yöneticisi yalnızca kendi bölgesindeki umrecinin dokümanlarını görür ve ekler', async () => {

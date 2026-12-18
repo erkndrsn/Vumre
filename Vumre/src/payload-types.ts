@@ -497,7 +497,7 @@ export interface PaymentReceipt {
 export interface PilgrimDocument {
   id: number;
   pilgrim: number | Pilgrim;
-  kind: 'idCard' | 'other';
+  kind: 'idCard' | 'visa' | 'other';
   note?: string | null;
   /**
    * Acente pasaportu onaylar ya da sorun bildirir; admin sorunlu pasaportu yeniden ister.
